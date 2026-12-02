@@ -17,11 +17,8 @@ jobs:
           echo '796ba33052f8c559a0113d05c181fb8a41b5e54a0cb35f4c6407cb586e3f0722  original.apk' | sha256sum -c
           zstd -d --long=27 --patch-from=original.apk android-release.zst -o Ghost-Downloader-4.6.3-English-Fallback-arm64.apk
           echo 'ee43385fb101c37ef81d6376ad18251097c2b20963178b3be72a40e92ba5d89d  Ghost-Downloader-4.6.3-English-Fallback-arm64.apk' | sha256sum -c
-      - name: Attach to existing draft
+      - name: Publish Android test prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          id=$(gh api repos/CodeWel/Ghost-Downloader-3/releases --jq '.[] | select(.draft and .name=="Ghost Downloader 4.6.3 for Android · English fallback test") | .id')
-          test -n "$id"
-          curl --fail-with-body --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/vnd.android.package-archive' --data-binary @Ghost-Downloader-4.6.3-English-Fallback-arm64.apk "https://uploads.github.com/repos/CodeWel/Ghost-Downloader-3/releases/$id/assets?name=Ghost-Downloader-4.6.3-English-Fallback-arm64.apk"
+          gh release create v4.6.3-android-en-test.1 Ghost-Downloader-4.6.3-English-Fallback-arm64.apk --repo CodeWel/Ghost-Downloader-3 --target d54c860fbf6a85ae30276f3bad1587215158244e --prerelease --latest=false --title 'Ghost Downloader 4.6.3 for Android · English fallback test' --notes 'Android arm64-v8a test build with English fallback. This APK uses a separate test signing key. Resource and signature checks passed. Device testing is pending. SHA-256 `ee43385fb101c37ef81d6376ad18251097c2b20963178b3be72a40e92ba5d89d`.'
