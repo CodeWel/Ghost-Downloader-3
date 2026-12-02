@@ -1,0 +1,27 @@
+name: Attach verified Android test build
+on:
+  push:
+    branches: [release-assets/android-en-test-1]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct and verify the signed test APK
+        run: |
+          curl -fsSL --retry 3 'https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v4.6.3/Ghost-Downloader-v4.6.3-Android-arm64-v8a.apk' -o original.apk
+          echo '796ba33052f8c559a0113d05c181fb8a41b5e54a0cb35f4c6407cb586e3f0722  original.apk' | sha256sum -c
+          zstd -d --long=27 --patch-from=original.apk android-release.zst -o Ghost-Downloader-4.6.3-English-Fallback-arm64.apk
+          echo 'ee43385fb101c37ef81d6376ad18251097c2b20963178b3be72a40e92ba5d89d  Ghost-Downloader-4.6.3-English-Fallback-arm64.apk' | sha256sum -c
+      - name: Attach to existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          id=$(gh api repos/CodeWel/Ghost-Downloader-3/releases --jq '.[] | select(.draft and .tag_name=="v4.6.3-android-en-test.1") | .id')
+          test -n "$id"
+          curl --fail-with-body --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/vnd.android.package-archive' --data-binary @Ghost-Downloader-4.6.3-English-Fallback-arm64.apk "https://uploads.github.com/repos/CodeWel/Ghost-Downloader-3/releases/$id/assets?name=Ghost-Downloader-4.6.3-English-Fallback-arm64.apk"
