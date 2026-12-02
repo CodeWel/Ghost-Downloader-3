@@ -27,7 +27,7 @@ def loadTranslators(application: Application) -> None:
 
     translator = QTranslator(application)
     if cfg.language.value not in cfg.language.options:
-        cfg.language.value = "Auto"
+        cfg.language.value = cfg.language.defaultValue
 
     def setLocale():
         localeName = cfg.language.value

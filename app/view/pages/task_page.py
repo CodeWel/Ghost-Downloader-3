@@ -4,13 +4,13 @@ from enum import IntEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QSize, QThread, QTimer, QUrl
+from PySide6.QtCore import QCoreApplication, Qt, Signal, QSize, QThread, QTimer, QUrl
 from PySide6.QtGui import QActionGroup, QColor, QCursor, QDesktopServices, QKeySequence, QPainter
 from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action, CaptionLabel, CheckableMenu, CommandBarView, DropDownToolButton,
     FluentIcon, Flyout, FlyoutView, IconWidget, InfoBar, InfoBarPosition, MenuIndicatorType, PushButton,
-    RoundMenu, SegmentedToggleToolWidget, SpinBox, ToggleToolButton,
+    PrimaryPushButton, RoundMenu, SegmentedWidget, SpinBox, SubtitleLabel, ToggleToolButton,
     ToolButton, ToolTipFilter, isDarkTheme,
 )
 
@@ -126,6 +126,8 @@ class EmptyStatusWidget(QWidget):
 
 
 class TaskPage(QWidget):
+    newTaskRequested = Signal()
+
     ROW_SPACING = 8
     VIEWPORT_BUFFER = 5
 
@@ -162,7 +164,12 @@ class TaskPage(QWidget):
 
         self.scrollArea = FastScrollArea(self)
         self.scrollWidget = QWidget(self)
-        self.emptyStatusWidget = EmptyStatusWidget(FluentIcon.EMOJI_TAB_SYMBOLS, self.tr("暂无下载任务"), self)
+        self.emptyStatusWidget = EmptyStatusWidget(FluentIcon.DOWNLOAD, self.tr("暂无下载任务"), self)
+
+        self.titleLabel = SubtitleLabel(QCoreApplication.translate("MainWindow", "下载任务"), self)
+        self.newTaskButton = PrimaryPushButton(
+            FluentIcon.ADD, QCoreApplication.translate("MainWindow", "新建任务"), self,
+        )
 
         # toolbar
         self.toolBar = QWidget(self)
@@ -188,7 +195,7 @@ class TaskPage(QWidget):
         self.descendingAction = Action(FluentIcon.DOWN, self.tr("倒序"), self, checkable=True)
 
         # filter segment
-        self.filterSegment = SegmentedToggleToolWidget(self.toolBar)
+        self.filterSegment = SegmentedWidget(self.toolBar)
 
         # category filter menu
         self.categoryFilterMenu = CheckableMenu(parent=self, indicatorType=MenuIndicatorType.RADIO)
@@ -227,14 +234,10 @@ class TaskPage(QWidget):
         self.createdAtSortAction.setChecked(True)
         self.descendingAction.setChecked(True)
 
-        self.filterSegment.addItem("all", FluentIcon.HOME)
-        self.filterSegment.addItem("active", FluentIcon.DOWNLOAD)
-        self.filterSegment.addItem("completed", FluentIcon.ACCEPT)
+        self.filterSegment.addItem("all", self.tr("全部任务"))
+        self.filterSegment.addItem("active", self.tr("活动任务"))
+        self.filterSegment.addItem("completed", self.tr("完成任务"))
         self.filterSegment.setCurrentItem("all")
-        for key, tip in (("all", self.tr("全部任务")), ("active", self.tr("活动任务")), ("completed", self.tr("完成任务"))):
-            w = self.filterSegment.widget(key)
-            w.setToolTip(tip)
-            w.installEventFilter(ToolTipFilter(w))
 
         self.categoryFilterButton.setMenu(self.categoryFilterMenu)
         self.categoryFilterButton.setVisible(cfg.isCategoryEnabled.value)
@@ -259,23 +262,31 @@ class TaskPage(QWidget):
         self._rebuildCategoryFilterMenu()
 
     def _initLayout(self) -> None:
+        header = QHBoxLayout()
+        header.setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, 0)
+        header.addWidget(self.titleLabel)
+        header.addStretch(1)
+        header.addWidget(self.startAllButton)
+        header.addWidget(self.pauseAllButton)
+        header.addSpacing(6)
+        header.addWidget(self.newTaskButton)
+
         toolBarLayout = QHBoxLayout(self.toolBar)
         toolBarLayout.setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
         toolBarLayout.addWidget(self.filterSegment)
-        toolBarLayout.addWidget(self.startAllButton)
-        toolBarLayout.addWidget(self.pauseAllButton)
+        toolBarLayout.addStretch(1)
         toolBarLayout.addWidget(self.selectButton)
         toolBarLayout.addWidget(self.planButton)
         toolBarLayout.addWidget(self.rateLimitButton)
         toolBarLayout.addSpacing(10)
         toolBarLayout.addWidget(self.speedBadge)
-        toolBarLayout.addStretch(1)
         toolBarLayout.addWidget(self.sortButton)
         toolBarLayout.addWidget(self.categoryFilterButton)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        layout.addLayout(header)
         layout.addWidget(self.toolBar)
         layout.addWidget(self.scrollArea)
 
@@ -299,6 +310,7 @@ class TaskPage(QWidget):
         self._speedMeter.speedChanged.connect(self._onSpeedChanged, owner=self)
         self.scrollArea.verticalScrollBar().valueChanged.connect(self._refreshViewport)
 
+        self.newTaskButton.clicked.connect(lambda: self.newTaskRequested.emit())
         self.startAllButton.clicked.connect(self.startAll)
         self.pauseAllButton.clicked.connect(self.pauseAll)
         self.selectButton.clicked.connect(lambda: self.setSelectionMode(not self._isSelectionMode))

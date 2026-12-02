@@ -170,10 +170,15 @@ class MainWindow(MSFluentWindow):
             )
 
     def showTasks(self) -> None:
-        self._showPage("TaskPage", lambda: TaskPage(
+        self._showPage("TaskPage", self._createTaskPage)
+
+    def _createTaskPage(self) -> TaskPage:
+        page = TaskPage(
             self._taskService, self._featureService,
             self._categoryService, self._speedMeter, self._plan, parent=self,
-        ))
+        )
+        page.newTaskRequested.connect(lambda: self.addUrls([]))
+        return page
 
     def showSettings(self) -> None:
         from app.view.pages.setting_page import createSettingPage
